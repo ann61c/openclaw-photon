@@ -145,7 +145,7 @@ This repository also ships a ready-to-deploy Photon template (`photon.jsonc` and
 2. Choose a shared or a dedicated iMessage line.
 3. Confirm your phone number or iMessage email (on a shared line).
 4. Connect your Railway account, or choose **Run it yourself** to deploy with Docker.
-5. Provide your OpenRouter API key as `OPENROUTER_API_KEY`. To use a model other than `openrouter/auto`, set `OPENCLAW_MODEL`.
+5. Pick a model from the **Model** dropdown (defaults to **Photon Interaction** through Photon AI Gateway), or expand **Advanced** to supply your own `OPENROUTER_API_KEY`.
 
 Photon deploys this template to your Railway account with the Photon variables already set. When the deploy finishes, text the iMessage number the dashboard shows you.
 
@@ -164,7 +164,8 @@ railway volume add --mount-path /home/node/.openclaw
 railway variable set PHOTON_PROJECT_ID=pho_prj_...
 railway variable set PHOTON_API_KEY=pho_sk_...
 railway variable set PHOTON_ALLOWED_USERS=+15551234567
-railway variable set OPENROUTER_API_KEY=sk-or-v1-...
+# Optional: defaults to Photon AI Gateway (photon/interaction)
+# railway variable set OPENROUTER_API_KEY=sk-or-v1-...
 
 railway up
 ```
@@ -177,7 +178,7 @@ The volume must be mounted at `/home/node/.openclaw`. Without the volume, OpenCl
 
 ```sh
 cp .env.example .env
-# Fill in PHOTON_PROJECT_ID, PHOTON_API_KEY and OPENROUTER_API_KEY in .env.
+# Fill in PHOTON_PROJECT_ID and PHOTON_API_KEY in .env.
 
 docker build -t openclaw-photon .
 docker run --rm --name openclaw --env-file .env -v openclaw-data:/home/node/.openclaw openclaw-photon
@@ -196,10 +197,11 @@ docker exec -u node -it openclaw openclaw channels status
 | Variable | Required | What it is |
 | --- | --- | --- |
 | `PHOTON_PROJECT_ID` | Yes | Your Photon project ID (`pho_prj_...`), from your project in the [Photon Beta dashboard](https://app.beta.photon.codes). |
-| `PHOTON_API_KEY` | Yes | A project API key (`pho_sk_...`, set to **No expiry**). The Photon dashboard deploy flow provisions `project:read`, `project:write` and `insights:write`, which covers inbound messages, replies, read receipts, typing indicators and attachments once a sender texts the line first. If you deploy by hand and want proactive first-contact sends on a dedicated line or standalone `openclaw message send`, include `platforms:read` as well. |
-| `OPENROUTER_API_KEY` | Yes | Your [OpenRouter API key](https://openrouter.ai/settings/keys). OpenRouter bills you for the tokens the agent uses. |
+| `PHOTON_API_KEY` | Yes | A project API key (`pho_sk_...`, set to **No expiry**). The Photon dashboard deploy flow provisions `project:read`, `project:write`, `insights:write`, and `models:use`, which covers inbound messages, replies, read receipts, typing indicators, attachments, and Photon AI Gateway calls once a sender texts the line first. If you deploy by hand and want proactive first-contact sends on a dedicated line or standalone `openclaw message send`, include `platforms:read` as well. |
+| `MODEL` | No | Model ID for Photon AI Gateway. Defaults to `photon/interaction`. |
+| `OPENROUTER_API_KEY` | No | Optional. Your [OpenRouter API key](https://openrouter.ai/settings/keys). When set, routes model calls directly through OpenRouter instead of Photon AI Gateway. |
 | `PHOTON_ALLOWED_USERS` | No | Phone numbers in E.164 format (starting with `+`) or iMessage emails separated by commas, like `+15551234567,ada@icloud.com`. When set, only those senders can reach the agent (`dmPolicy: "allowlist"`). When empty (for example on a dedicated line), the agent answers every sender who texts the line (`dmPolicy: "open"`) with messaging tools only (`tools.profile: "messaging"`, no shell, file, plugin or gateway tools) and a separate session per sender, unless `openclaw.json` already sets `tools.profile` or `session.dmScope`. |
-| `OPENCLAW_MODEL` | No | OpenRouter model ID, like `openrouter/auto` (default) or `anthropic/claude-sonnet-4.5`. Bare OpenRouter slugs are prefixed with `openrouter/` automatically. The model must support tool calling. |
+| `OPENCLAW_MODEL` | No | Legacy alias for `MODEL` when overriding the model via environment variables. |
 | `PHOTON_API_ORIGIN` | No | Photon API origin. Defaults to `https://api.photon.codes`. The Photon deploy flow sets this automatically for staging or production. |
 
 The container validates these variables on every boot without printing secret values, merges the Photon plugin and model settings into `/home/node/.openclaw/openclaw.json` without writing API keys to disk, and starts `openclaw gateway` as the non-root `node` user. With the dashboard-provisioned key (without `platforms:read`), senders text the line first before the agent replies; proactive first-contact sends to a new handle or standalone `openclaw message send` require a key that also grants `platforms:read`.

@@ -11,6 +11,9 @@
   "channels": [
     "photon"
   ],
+  "providers": [
+    "photon"
+  ],
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
