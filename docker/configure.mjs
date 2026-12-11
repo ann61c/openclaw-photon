@@ -205,7 +205,13 @@ export function validateEnv(env) {
 
   const openRouterKey = (env.OPENROUTER_API_KEY ?? "").trim();
   const providerMode = openRouterKey ? "openrouter" : "photon";
-  const rawModel = (env.MODEL ?? env.OPENCLAW_MODEL ?? "").trim();
+  const envModel = (env.MODEL ?? "").trim();
+  const legacyModel = (env.OPENCLAW_MODEL ?? "").trim();
+  const rawModel = openRouterKey
+    ? envModel && envModel !== DEFAULT_MODEL
+      ? envModel
+      : legacyModel || envModel
+    : envModel || legacyModel;
   const model = resolveModel(rawModel, { hasOpenRouterKey: Boolean(openRouterKey) });
   if (rawModel && (WHITESPACE_RE.test(rawModel) || (openRouterKey && !/^openrouter\/.+$/.test(model)))) {
     errors.push(`MODEL must be a valid model id with no spaces, like ${DEFAULT_MODEL}.`);
@@ -314,9 +320,8 @@ export function mergeOpenClawConfig(existing, options) {
     // Anyone who texts the line reaches the agent. Unless openclaw.json says
     // otherwise, keep it to messaging tools (no shell, files or gateway
     // control: the container's environment holds the Photon and optional
-    // OpenRouter keys) and give each sender their own session. The denies and
-    // the elevated switch are what `openclaw security audit` asks of an open
-    // DM policy.
+    // OpenRouter keys). The denies and the elevated switch are what
+    // `openclaw security audit` asks of an open DM policy.
     const tools = isRecord(root.tools) ? root.tools : {};
     if (tools.profile === undefined) {
       tools.profile = "messaging";
@@ -334,12 +339,12 @@ export function mergeOpenClawConfig(existing, options) {
       tools.elevated = elevated;
     }
     root.tools = tools;
-    const session = isRecord(root.session) ? root.session : {};
-    if (session.dmScope === undefined) {
-      session.dmScope = "per-channel-peer";
-    }
-    root.session = session;
   }
+  const session = isRecord(root.session) ? root.session : {};
+  if (session.dmScope === undefined) {
+    session.dmScope = "per-channel-peer";
+  }
+  root.session = session;
   channels.photon = photonChannel;
   root.channels = channels;
 

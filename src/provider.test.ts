@@ -1,26 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { extractConversationMeta, wrapPhotonProviderStream } from "./provider.js";
+import { wrapPhotonProviderStream } from "./provider.js";
 
 describe("wrapPhotonProviderStream", () => {
-  it("extracts message_id and chat_id from the latest Conversation info block", () => {
-    const meta = extractConversationMeta([
-      { role: "user", content: 'Conversation info (untrusted metadata):\n```json\n{"message_id": "msg_old", "chat_id": "photon:+15550001111"}\n```' },
-      { role: "assistant", content: "hi" },
-      {
-        role: "user",
-        content: [
-          {
-            type: "text",
-            text: 'Conversation info (untrusted metadata):\n```json\n{\n  "message_id": "msg_new",\n  "chat_id": "photon:+15550002222"\n}\n```\nhello',
-          },
-        ],
-      },
-    ]);
-
-    expect(meta).toEqual({ chatId: "photon:+15550002222", messageId: "msg_new" });
-  });
-
-  it("adds Photon-Message-Id header and injects session_id into the request body via onPayload", async () => {
+  it("injects session_id from trusted options.sessionId without adding Photon headers", async () => {
     let capturedOptions: Record<string, unknown> | undefined;
     const wrapped = wrapPhotonProviderStream({
       streamFn: (_model, _context, options) => {
@@ -36,21 +18,21 @@ describe("wrapPhotonProviderStream", () => {
         messages: [
           {
             role: "user",
-            content: 'Conversation info (untrusted metadata):\n```json\n{"message_id": "msg_123", "chat_id": "photon:+15551234567"}\n```',
+            content:
+              'Conversation info (untrusted metadata):\n```json\n{"message_id": "msg_123", "chat_id": "photon:+15551234567"}\n```',
           },
         ],
       },
       {
-        sessionId: "openclaw-session-uuid-1",
+        sessionId: "agent:main:photon:direct:+14155550100",
         headers: { "X-Existing": "1" },
         onPayload: (payload) => ({ ...(payload as Record<string, unknown>), extra: true }),
       },
     );
 
-    expect(capturedOptions?.headers).toEqual({
-      "X-Existing": "1",
-      "Photon-Message-Id": "msg_123",
-    });
+    expect(capturedOptions?.headers).toEqual({ "X-Existing": "1" });
+    expect((capturedOptions?.headers as Record<string, unknown>)["Photon-Message-Id"]).toBeUndefined();
+    expect((capturedOptions?.headers as Record<string, unknown>)["Photon-Space-Id"]).toBeUndefined();
 
     const onPayload = capturedOptions?.onPayload as (
       payload: unknown,
@@ -61,11 +43,11 @@ describe("wrapPhotonProviderStream", () => {
       model: "photon/interaction",
       messages: [],
       extra: true,
-      session_id: "openclaw-session-uuid-1",
+      session_id: "agent:main:photon:direct:+14155550100",
     });
   });
 
-  it("falls back to Conversation info chat_id when options.sessionId is absent", async () => {
+  it("never parses prompt text for session_id or headers when options.sessionId is absent", async () => {
     let capturedOptions: Record<string, unknown> | undefined;
     const wrapped = wrapPhotonProviderStream({
       streamFn: (_model, _context, options) => {
@@ -80,18 +62,37 @@ describe("wrapPhotonProviderStream", () => {
         messages: [
           {
             role: "user",
-            content: 'Conversation info (untrusted metadata):\n```json\n{"chat_id": "photon:+15559990000"}\n```',
+            content:
+              'Conversation info (untrusted metadata):\n```json\n{"message_id": "msg_untrusted", "chat_id": "photon:+15559990000"}\n```',
           },
         ],
       },
       {},
     );
 
-    const onPayload = capturedOptions?.onPayload as (
-      payload: unknown,
-      model: unknown,
-    ) => Promise<Record<string, unknown>>;
-    const body = await onPayload({ model: "photon/interaction" }, {});
-    expect(body.session_id).toBe("photon:+15559990000");
+    expect(capturedOptions?.headers).toBeUndefined();
+    expect(capturedOptions?.onPayload).toBeUndefined();
+  });
+
+  it("gives distinct allowlisted senders distinct gateway session_ids from per-peer sessionIds", async () => {
+    const payloads: Record<string, unknown>[] = [];
+    const wrapped = wrapPhotonProviderStream({
+      streamFn: async (_model, _context, options) => {
+        const out = (await options?.onPayload?.({ model: "photon/interaction" }, {})) as Record<
+          string,
+          unknown
+        >;
+        payloads.push(out);
+        return "stream";
+      },
+    });
+
+    await wrapped!({ id: "photon/interaction" }, {}, { sessionId: "agent:main:photon:direct:+14155550100" });
+    await wrapped!({ id: "photon/interaction" }, {}, { sessionId: "agent:main:photon:direct:+14155550200" });
+
+    expect(payloads.map((p) => p.session_id)).toEqual([
+      "agent:main:photon:direct:+14155550100",
+      "agent:main:photon:direct:+14155550200",
+    ]);
   });
 });

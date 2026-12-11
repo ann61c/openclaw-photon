@@ -209,7 +209,29 @@ describe("docker/configure.mjs", () => {
         },
         load: { paths: ["/custom/plugin", DEFAULT_PLUGIN_DIR] },
       },
+      session: {
+        dmScope: "per-channel-peer",
+      },
     });
+  });
+
+  it("lets legacy OPENCLAW_MODEL win over default MODEL=photon/interaction when OPENROUTER_API_KEY is set", () => {
+    const legacyWins = validateEnv({
+      ...OPENROUTER_ENV,
+      MODEL: "photon/interaction",
+      OPENCLAW_MODEL: "anthropic/claude-sonnet-4.5",
+    });
+    expect(legacyWins.ok).toBe(true);
+    expect(legacyWins.providerMode).toBe("openrouter");
+    expect(legacyWins.model).toBe("openrouter/anthropic/claude-sonnet-4.5");
+
+    const explicitNewWins = validateEnv({
+      ...OPENROUTER_ENV,
+      MODEL: "openai/gpt-6.1-terra",
+      OPENCLAW_MODEL: "anthropic/claude-sonnet-4.5",
+    });
+    expect(explicitNewWins.ok).toBe(true);
+    expect(explicitNewWins.model).toBe("openrouter/openai/gpt-6.1-terra");
   });
 
   it("writes OpenRouter config when OPENROUTER_API_KEY is set", () => {
@@ -265,7 +287,7 @@ describe("docker/configure.mjs", () => {
     expect(merged.session).toEqual({ dmScope: "per-channel-peer" });
   });
 
-  it("keeps explicit tools.profile and session.dmScope in open mode and adds neither in allowlist mode", () => {
+  it("defaults session.dmScope to per-channel-peer in both open and allowlist modes while keeping explicit settings", () => {
     const options = {
       allowedUsers: [],
       gatewayBaseUrl: "https://api.photon.codes/v1/projects/pho_prj_1/ai/v1",
@@ -281,9 +303,18 @@ describe("docker/configure.mjs", () => {
     expect(explicit.tools).toEqual({ deny: ["browser"], profile: "full" });
     expect(explicit.session).toEqual({ dmScope: "main" });
 
-    const allowlisted = mergeOpenClawConfig({}, { ...options, allowedUsers: ["+14155550100"] });
+    const allowlisted = mergeOpenClawConfig(
+      {},
+      { ...options, allowedUsers: ["+14155550100", "+14155550200"] },
+    );
     expect(allowlisted.tools).toBeUndefined();
-    expect(allowlisted.session).toBeUndefined();
+    expect(allowlisted.session).toEqual({ dmScope: "per-channel-peer" });
+
+    const explicitAllowlist = mergeOpenClawConfig(
+      { session: { dmScope: "main" } },
+      { ...options, allowedUsers: ["+14155550100", "+14155550200"] },
+    );
+    expect(explicitAllowlist.session).toEqual({ dmScope: "main" });
   });
 
   it("updates plugins.allow appropriately for Photon AI Gateway and OpenRouter modes", () => {
