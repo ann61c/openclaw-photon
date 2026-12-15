@@ -207,11 +207,13 @@ export function validateEnv(env) {
   const providerMode = openRouterKey ? "openrouter" : "photon";
   const envModel = (env.MODEL ?? "").trim();
   const legacyModel = (env.OPENCLAW_MODEL ?? "").trim();
+  // OPENCLAW_MODEL names an OpenRouter model (openrouter/auto by default), so
+  // it only applies with an OpenRouter key. Photon AI Gateway reads MODEL.
   const rawModel = openRouterKey
     ? envModel && envModel !== DEFAULT_MODEL
       ? envModel
       : legacyModel || envModel
-    : envModel || legacyModel;
+    : envModel;
   const model = resolveModel(rawModel, { hasOpenRouterKey: Boolean(openRouterKey) });
   if (rawModel && (WHITESPACE_RE.test(rawModel) || (openRouterKey && !/^openrouter\/.+$/.test(model)))) {
     const name = rawModel === envModel ? "MODEL" : "OPENCLAW_MODEL";
@@ -271,8 +273,9 @@ export function mergeOpenClawConfig(existing, options) {
     const selectedId = options.gatewayModelId ?? options.model.replace(/^photon\//, "");
     providers.photon = {
       baseUrl: options.gatewayBaseUrl,
-      // Referenced via env substitution so no secret is written to openclaw.json.
-      apiKey: "${PHOTON_API_KEY}",
+      // An env SecretRef, not "${PHOTON_API_KEY}": OpenClaw's doctor copies
+      // substituted plaintext keys into its SQLite on the volume, and skips refs.
+      apiKey: { source: "env", provider: "default", id: "PHOTON_API_KEY" },
       api: "openai-completions",
       models: buildPhotonProviderModels(selectedId),
     };

@@ -206,7 +206,7 @@ describe("docker/configure.mjs", () => {
         providers: {
           photon: {
             api: "openai-completions",
-            apiKey: "${PHOTON_API_KEY}",
+            apiKey: { source: "env", provider: "default", id: "PHOTON_API_KEY" },
             baseUrl: buildGatewayBaseUrl(
               "https://api.staging.photon.codes",
               PHOTON_ENV.PHOTON_PROJECT_ID,
@@ -226,6 +226,22 @@ describe("docker/configure.mjs", () => {
         load: { paths: ["/custom/plugin", DEFAULT_PLUGIN_DIR] },
       },
     });
+  });
+
+  it("ignores the OpenRouter-only OPENCLAW_MODEL when there is no OPENROUTER_API_KEY", () => {
+    const leftover = validateEnv({ ...PHOTON_ENV, OPENCLAW_MODEL: "openrouter/auto" });
+    expect(leftover.ok).toBe(true);
+    expect(leftover.providerMode).toBe("photon");
+    expect(leftover.model).toBe("photon/photon/interaction");
+    expect(leftover.gatewayModelId).toBe("photon/interaction");
+
+    const picked = validateEnv({
+      ...PHOTON_ENV,
+      MODEL: "anthropic/claude-sonnet-5.5",
+      OPENCLAW_MODEL: "openrouter/auto",
+    });
+    expect(picked.model).toBe("photon/anthropic/claude-sonnet-5.5");
+    expect(picked.gatewayModelId).toBe("anthropic/claude-sonnet-5.5");
   });
 
   it("lets legacy OPENCLAW_MODEL win over default MODEL=photon/interaction when OPENROUTER_API_KEY is set", () => {
