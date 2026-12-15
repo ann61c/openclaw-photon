@@ -209,9 +209,6 @@ describe("docker/configure.mjs", () => {
         },
         load: { paths: ["/custom/plugin", DEFAULT_PLUGIN_DIR] },
       },
-      session: {
-        dmScope: "per-channel-peer",
-      },
     });
   });
 
@@ -287,7 +284,7 @@ describe("docker/configure.mjs", () => {
     expect(merged.session).toEqual({ dmScope: "per-channel-peer" });
   });
 
-  it("defaults session.dmScope to per-channel-peer in both open and allowlist modes while keeping explicit settings", () => {
+  it("keeps explicit tools.profile and session.dmScope in open mode and adds neither in allowlist mode", () => {
     const options = {
       allowedUsers: [],
       gatewayBaseUrl: "https://api.photon.codes/v1/projects/pho_prj_1/ai/v1",
@@ -308,7 +305,7 @@ describe("docker/configure.mjs", () => {
       { ...options, allowedUsers: ["+14155550100", "+14155550200"] },
     );
     expect(allowlisted.tools).toBeUndefined();
-    expect(allowlisted.session).toEqual({ dmScope: "per-channel-peer" });
+    expect(allowlisted.session).toBeUndefined();
 
     const explicitAllowlist = mergeOpenClawConfig(
       { session: { dmScope: "main" } },

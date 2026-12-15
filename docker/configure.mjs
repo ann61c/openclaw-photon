@@ -339,12 +339,12 @@ export function mergeOpenClawConfig(existing, options) {
       tools.elevated = elevated;
     }
     root.tools = tools;
+    const session = isRecord(root.session) ? root.session : {};
+    if (session.dmScope === undefined) {
+      session.dmScope = "per-channel-peer";
+    }
+    root.session = session;
   }
-  const session = isRecord(root.session) ? root.session : {};
-  if (session.dmScope === undefined) {
-    session.dmScope = "per-channel-peer";
-  }
-  root.session = session;
   channels.photon = photonChannel;
   root.channels = channels;
 
