@@ -214,7 +214,9 @@ export function validateEnv(env) {
     : envModel || legacyModel;
   const model = resolveModel(rawModel, { hasOpenRouterKey: Boolean(openRouterKey) });
   if (rawModel && (WHITESPACE_RE.test(rawModel) || (openRouterKey && !/^openrouter\/.+$/.test(model)))) {
-    errors.push(`MODEL must be a valid model id with no spaces, like ${DEFAULT_MODEL}.`);
+    const name = rawModel === envModel ? "MODEL" : "OPENCLAW_MODEL";
+    const example = openRouterKey ? "openrouter/auto" : DEFAULT_MODEL;
+    errors.push(`${name} must be a valid model id with no spaces, like ${example}.`);
   }
 
   const rawOrigin = (env.PHOTON_API_ORIGIN ?? "").trim();

@@ -53,6 +53,22 @@ describe("docker/configure.mjs", () => {
     expect(validateEnv(PHOTON_ENV).ok).toBe(true);
   });
 
+  it("names the model variable that was used when it is invalid", () => {
+    const legacy = validateEnv({
+      ...PHOTON_ENV,
+      OPENROUTER_API_KEY: "sk-or-v1-test",
+      OPENCLAW_MODEL: "bad model",
+    });
+    expect(legacy.errors).toContain(
+      "OPENCLAW_MODEL must be a valid model id with no spaces, like openrouter/auto.",
+    );
+
+    const picked = validateEnv({ ...PHOTON_ENV, MODEL: "bad model" });
+    expect(picked.errors).toContain(
+      "MODEL must be a valid model id with no spaces, like photon/interaction.",
+    );
+  });
+
   it("normalizes E.164 phone numbers and iMessage emails in PHOTON_ALLOWED_USERS", () => {
     const result = validateEnv({
       ...PHOTON_ENV,
