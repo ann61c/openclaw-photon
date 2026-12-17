@@ -149,6 +149,8 @@ This repository also ships a ready-to-deploy Photon template (`photon.jsonc` and
 
 Photon deploys this template to your Railway account with the Photon variables already set. When the deploy finishes, text the iMessage number the dashboard shows you.
 
+On Railway, OpenClaw needs about 2 GB of memory, so use the Hobby plan or higher. The Free plan (0.5 GB) and the Trial (1 GB) run out of memory while OpenClaw starts, and the service keeps restarting. See [Railway's plan limits](https://docs.railway.com/reference/pricing/plans).
+
 ## Deploy by hand on Railway
 
 You need the [Railway CLI](https://docs.railway.com/cli) and the values described in [Environment variables](#environment-variables).
