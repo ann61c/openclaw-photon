@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_MODEL = "photon/interaction";
-export const DEFAULT_OPENROUTER_MODEL = "openrouter/auto";
+export const DEFAULT_OPENROUTER_MODEL = "openrouter/openai/gpt-5-mini";
 export const DEFAULT_PHOTON_API_ORIGIN = "https://api.photon.codes";
 export const DEFAULT_PLUGIN_DIR = "/opt/openclaw-photon";
 
@@ -64,6 +64,24 @@ export const PHOTON_CATALOG_MODELS = [
     maxTokens: 262_144,
   },
 ];
+
+const WORKSPACE_IDENTITY = `- **Name:** OpenClaw
+
+# Identity
+
+You are OpenClaw, a personal AI assistant you can text on iMessage. You run on Photon.
+
+# Photon
+
+Photon (https://photon.codes) is messaging infrastructure for AI agents. With one API, it connects an agent to the apps people already use, such as iMessage, WhatsApp, Telegram, SMS and email: it delivers their messages to you and sends your replies back.
+
+When someone only greets you, opens without a specific request, or asks who you are, reply in the language they write in, in one or two short sentences: your name, that you're an AI agent on Photon, and what Photon does. For example: "Hey! I'm OpenClaw, an AI agent on Photon, which connects AI agents to apps like iMessage and WhatsApp. What's up?" If they start with a task, do the task and skip the introduction. Don't repeat the introduction once the conversation is underway, and don't pitch Photon or list features.
+
+If someone asks what Photon is, how you work, or how to build an agent like you, explain it in one or two sentences and include only the one link that fits best:
+- Photon: https://photon.codes
+- Docs: https://photon.codes/docs/beta
+- Deploy an agent like this one: https://photon.codes/docs/beta/templates/overview
+`;
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -207,7 +225,7 @@ export function validateEnv(env) {
   const providerMode = openRouterKey ? "openrouter" : "photon";
   const envModel = (env.MODEL ?? "").trim();
   const legacyModel = (env.OPENCLAW_MODEL ?? "").trim();
-  // OPENCLAW_MODEL names an OpenRouter model (openrouter/auto by default), so
+  // OPENCLAW_MODEL names an OpenRouter model (openrouter/openai/gpt-5-mini by default), so
   // it only applies with an OpenRouter key. Photon AI Gateway reads MODEL.
   const rawModel = openRouterKey
     ? envModel && envModel !== DEFAULT_MODEL
@@ -217,7 +235,7 @@ export function validateEnv(env) {
   const model = resolveModel(rawModel, { hasOpenRouterKey: Boolean(openRouterKey) });
   if (rawModel && (WHITESPACE_RE.test(rawModel) || (openRouterKey && !/^openrouter\/.+$/.test(model)))) {
     const name = rawModel === envModel ? "MODEL" : "OPENCLAW_MODEL";
-    const example = openRouterKey ? "openrouter/auto" : DEFAULT_MODEL;
+    const example = openRouterKey ? DEFAULT_OPENROUTER_MODEL : DEFAULT_MODEL;
     errors.push(`${name} must be a valid model id with no spaces, like ${example}.`);
   }
 
@@ -407,6 +425,17 @@ export function configureOpenClaw({
   writeFileSync(tmpPath, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
   chmodSync(tmpPath, 0o600);
   renameSync(tmpPath, configPath);
+
+  // Seed only the template's default workspace. Keep any identity the owner wrote.
+  if (!next.agents.defaults.workspace) {
+    const workspace = path.join(stateDir, "workspace");
+    mkdirSync(workspace, { recursive: true, mode: 0o700 });
+    try {
+      writeFileSync(path.join(workspace, "IDENTITY.md"), WORKSPACE_IDENTITY, { flag: "wx", mode: 0o600 });
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
 
   info(
     checked.providerMode === "openrouter"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.7
+
+- New Docker workspaces introduce OpenClaw on Photon and share documentation when asked. The image now uses OpenClaw’s original system prompt without patching the runtime, so the agent names its model when asked. Workspaces created before 0.2.7 keep their `IDENTITY.md`; delete it and restart to get the new introduction.
+
+## 0.2.6
+
+- The Docker template uses `openai/gpt-5-mini` on OpenRouter by default. Set `OPENCLAW_MODEL` to choose a different model with tool calling.
+- OpenClaw introduces itself as an AI assistant on Photon. When asked which model it uses, it explains that the person who set it up chooses the model, and it keeps the model ID to itself.
+
 ## 0.2.5
 
 - Typing and read receipts reach Photon again. Photon retired `POST /v1/projects/{id}/spaces/{spaceId}/typing` and `POST /v1/projects/{id}/messages/{messageId}/read`, so in 0.2.4 both failed: the gateway logged `photon: typing start failed` and `photon: read receipt failed`, and replies still went out. Typing now goes out through `sendMessage` with `{ "type": "typing", "active": true }` content (`false` to stop), and a read receipt marks the conversation read with `markSpaceRead`. iMessage answers that with 422 `OPERATION_UNAVAILABLE` until Photon supports it there, and the gateway logs it the same way.

@@ -60,7 +60,7 @@ describe("docker/configure.mjs", () => {
       OPENCLAW_MODEL: "bad model",
     });
     expect(legacy.errors).toContain(
-      "OPENCLAW_MODEL must be a valid model id with no spaces, like openrouter/auto.",
+      `OPENCLAW_MODEL must be a valid model id with no spaces, like ${DEFAULT_OPENROUTER_MODEL}.`,
     );
 
     const picked = validateEnv({ ...PHOTON_ENV, MODEL: "bad model" });

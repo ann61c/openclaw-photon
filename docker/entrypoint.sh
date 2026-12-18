@@ -41,5 +41,23 @@ if [ "$#" -gt 0 ]; then
     exec "$@"
 fi
 
+# Keep rebuildable plugin copies off the state volume. A new container
+# needs the cache directory again even when the volume already has our link.
+captures="$STATE_DIR/tmp/plugin-captures"
+capture_cache="$CACHE_DIR/plugin-captures"
+if [ -L "$STATE_DIR/tmp" ] || [ -L "$capture_cache" ]; then
+    printf '[template] Warning: unexpected symlink in plugin capture paths, leaving them unchanged.\n' >&2
+elif [ -L "$captures" ] && [ "$(readlink "$captures")" != "$capture_cache" ]; then
+    printf '[template] Warning: keeping the existing plugin-captures symlink to another location.\n' >&2
+elif [ ! -L "$captures" ] && [ -e "$captures" ]; then
+    printf '[template] Keeping existing plugin-captures on the state volume.\n' >&2
+else
+    install -d -m 0700 "$capture_cache"
+    if [ ! -L "$captures" ]; then
+        mkdir -p -m 0700 "$STATE_DIR/tmp"
+        ln -sT "$capture_cache" "$captures"
+    fi
+fi
+
 node /opt/template/configure.mjs
 exec node /app/docker-entrypoint.mjs node /app/openclaw.mjs gateway

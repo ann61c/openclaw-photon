@@ -18,7 +18,7 @@ The plugin is `@photon-ai/openclaw` on npm:
 openclaw plugins install @photon-ai/openclaw
 ```
 
-OpenClaw asks two questions: whether to install a plugin that doesn't come from ClawHub, and whether to grant its capabilities (the Photon channel; no access to other conversations). Answer `y` to both. In a script, pass `--force --accept-capabilities` instead. To pin a version, add it: `@photon-ai/openclaw@0.2.5`.
+OpenClaw asks two questions: whether to install a plugin that doesn't come from ClawHub, and whether to grant its capabilities (the Photon channel; no access to other conversations). Answer `y` to both. In a script, pass `--force --accept-capabilities` instead. To pin a version, add it: `@photon-ai/openclaw@0.2.6`.
 
 The same package is on ClawHub:
 
@@ -34,7 +34,7 @@ Or install from GitHub:
 openclaw plugins install git:github.com/photon-comm/openclaw-photon
 ```
 
-This asks the same two questions as npm. To pin a release, add its tag: `git:github.com/photon-comm/openclaw-photon@v0.2.5`.
+This asks the same two questions as npm. To pin a release, add its tag: `git:github.com/photon-comm/openclaw-photon@v0.2.6`.
 
 ## Setup
 
@@ -145,9 +145,11 @@ This repository also ships a ready-to-deploy Photon template (`photon.jsonc` and
 2. Choose a shared or a dedicated iMessage line.
 3. Confirm your phone number or iMessage email (on a shared line).
 4. Connect your Railway account, or choose **Run it yourself** to deploy with Docker.
-5. Provide your OpenRouter API key as `OPENROUTER_API_KEY`. To use a model other than `openrouter/auto`, set `OPENCLAW_MODEL`.
+5. Provide your OpenRouter API key as `OPENROUTER_API_KEY`. To use a model other than `openai/gpt-5-mini`, set `OPENCLAW_MODEL`.
 
 Photon deploys this template to your Railway account with the Photon variables already set. When the deploy finishes, text the iMessage number the dashboard shows you.
+
+On Railway, OpenClaw needs about 2 GB of memory, so use the Hobby plan or higher. The Free plan (0.5 GB) and the Trial (1 GB) run out of memory while OpenClaw starts, and the service keeps restarting. See [Railway's plan limits](https://docs.railway.com/reference/pricing/plans).
 
 ## Deploy by hand on Railway
 
@@ -199,7 +201,7 @@ docker exec -u node -it openclaw openclaw channels status
 | `PHOTON_API_KEY` | Yes | A project API key (`pho_sk_...`, set to **No expiry**). The Photon dashboard deploy flow provisions `project:read`, `project:write` and `insights:write`, which covers inbound messages, replies, read receipts, typing indicators and attachments once a sender texts the line first. If you deploy by hand and want proactive first-contact sends on a dedicated line or standalone `openclaw message send`, include `platforms:read` as well. |
 | `OPENROUTER_API_KEY` | Yes | Your [OpenRouter API key](https://openrouter.ai/settings/keys). OpenRouter bills you for the tokens the agent uses. |
 | `PHOTON_ALLOWED_USERS` | No | Phone numbers in E.164 format (starting with `+`) or iMessage emails separated by commas, like `+15551234567,ada@icloud.com`. When set, only those senders can reach the agent (`dmPolicy: "allowlist"`). When empty (for example on a dedicated line), the agent answers every sender who texts the line (`dmPolicy: "open"`) with messaging tools only (`tools.profile: "messaging"`, no shell, file, plugin or gateway tools) and a separate session per sender, unless `openclaw.json` already sets `tools.profile` or `session.dmScope`. |
-| `OPENCLAW_MODEL` | No | OpenRouter model ID, like `openrouter/auto` (default) or `anthropic/claude-sonnet-4.5`. Bare OpenRouter slugs are prefixed with `openrouter/` automatically. The model must support tool calling. |
+| `OPENCLAW_MODEL` | No | OpenRouter model ID, like `openai/gpt-5-mini` (default) or `anthropic/claude-sonnet-4.5`. Bare OpenRouter slugs are prefixed with `openrouter/` automatically. The model must support tool calling. |
 | `PHOTON_API_ORIGIN` | No | Photon API origin. Defaults to `https://api.photon.codes`. The Photon deploy flow sets this automatically for staging or production. |
 
 The container validates these variables on every boot without printing secret values, merges the Photon plugin and model settings into `/home/node/.openclaw/openclaw.json` without writing API keys to disk, and starts `openclaw gateway` as the non-root `node` user. With the dashboard-provisioned key (without `platforms:read`), senders text the line first before the agent replies; proactive first-contact sends to a new handle or standalone `openclaw message send` require a key that also grants `platforms:read`.
@@ -209,6 +211,8 @@ The container validates these variables on every boot without printing secret va
 `photon.jsonc` tells Photon what this template needs, so the Photon dashboard can deploy it without anyone pasting Photon keys. It declares the iMessage channel, `stream` delivery, the Photon and OpenRouter variables, and the Railway build and volume configuration. A workflow checks it on every pull request with [`@photon-ai/template`](https://www.npmjs.com/package/@photon-ai/template); run `npx @photon-ai/template check photon.jsonc` locally to verify changes.
 
 The `Dockerfile` pins the official `ghcr.io/openclaw/openclaw:2026.11.3` image by tag and multi-arch digest (matching `package.json`'s `openclaw.build.openclawVersion`). To upgrade OpenClaw, update the tag and digest together.
+
+The container seeds `workspace/IDENTITY.md` on first use and never overwrites an existing one. A volume created before 0.2.7 keeps its earlier identity text; delete that file and restart to get the current one.
 
 For Railway deploys, `hosts.railway.build` points to a prebuilt multi-arch (`linux/amd64`, `linux/arm64`) image on GitHub Container Registry (`ghcr.io/photon-comm/openclaw-photon`), pinned by tag and digest so Railway pulls it directly instead of rebuilding the `Dockerfile`. Pushes to `main` that change container inputs run `.github/workflows/docker.yml`, publish a new image index tagged `sha-` plus the first 12 characters of the commit, and print the pinned reference in the workflow Job Summary for updating `photon.jsonc`.
 
@@ -229,8 +233,8 @@ OpenClaw installs plugins from git without running build scripts, so the compile
 The package is `@photon-ai/openclaw` on npm and on ClawHub.
 
 1. Raise `version` in `package.json`, add it to `CHANGELOG.md`, run `npm install --package-lock-only` and `npm run build`, and merge. When releasing a template update as well, wait for the **Docker** workflow on `main` to publish the new multi-arch image, then set `hosts.railway.build.image` in `photon.jsonc` to the pinned reference from its Job Summary and raise `version` there to match `package.json`.
-2. Publish a GitHub release tagged `v` plus that version (for example `v0.2.5`). The **Release to npm** workflow publishes it to npm.
-3. Run **Release to ClawHub** on the same tag: `gh workflow run clawhub.yml --ref v0.2.5 -f tag=v0.2.5`. ClawHub refuses a trusted publish from a run started on another ref, such as `main`.
+2. Publish a GitHub release tagged `v` plus that version (for example `v0.2.6`). The **Release to npm** workflow publishes it to npm.
+3. Run **Release to ClawHub** on the same tag: `gh workflow run clawhub.yml --ref v0.2.6 -f tag=v0.2.6`. ClawHub refuses a trusted publish from a run started on another ref, such as `main`.
 
 Both workflows publish through trusted publishing, which npm and ClawHub only set up for a package that already exists. Until then, publish from a clean checkout of the tag by hand:
 

@@ -4,9 +4,9 @@
   "compatibilityDate": "2026-10-13",
 
   "name": "openclaw",
-  "version": "0.2.5",
+  "version": "0.2.10",
   "title": "OpenClaw",
-  "description": "A personal AI agent you text over iMessage, built on OpenClaw.",
+  "description": "A personal AI agent you text over iMessage, built on OpenClaw. On Railway it needs the Hobby plan or higher.",
   "icon": "./icon.svg",
   "categories": ["assistant"],
   "author": { "name": "Photon", "url": "https://photon.codes" },
@@ -40,7 +40,7 @@
     "OPENCLAW_MODEL": {
       "title": "Model",
       "description": "An OpenRouter model that supports tool calling.",
-      "default": "openrouter/auto",
+      "default": "openai/gpt-5-mini",
       "advanced": true,
     },
   },
@@ -49,10 +49,10 @@
     "railway": {
       "build": {
         "type": "image",
-        "image": "ghcr.io/photon-comm/openclaw-photon:sha-8b93c155c69e@sha256:3f8ec7ecdabe876ceb8166120bd3fa32810fe99789aa5a54ca2cc7373dda2528",
+        "image": "ghcr.io/photon-comm/openclaw-photon:sha-4a6579b30d1b@sha256:37550cbc4d7c4c2a46ab52b0ff19cbde42f51bf6979bad20310d67f7335253c3",
       },
       // OpenClaw's config, sessions, memory, workspace and Photon stream cursor live here.
-      "volumes": [{ "mountPath": "/home/node/.openclaw", "sizeMB": 1024 }],
+      "volumes": [{ "mountPath": "/home/node/.openclaw" }],
       // Two gateways on one Photon project would both answer every message.
       "replicas": 1,
       "restartPolicy": "on-failure",
